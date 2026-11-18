@@ -1,0 +1,304 @@
+<title>Проводка кубика-таймера</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+/* Layout: one wide schematic sheet, then a wiring checklist grouped by module and the warnings. */
+:root {
+  --bg: #f3f6f7; --fg: #14212b; --muted: #5d6b75; --panel: #ffffff; --line: #c3cdd3;
+  --pcb: #e2ece8; --pcb-line: #6f8f86;
+  --c5v: #d1343a; --c3v3: #c96f00; --cgnd: #4b5560; --csda: #1f6fd1; --cscl: #178a4e;
+  --csig: #8a3fd1; --cbat: #a35a1c; --cadc: #0f8a94; --cmot: #c2307a;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1519; --fg: #e3eaee; --muted: #93a3ad; --panel: #152027; --line: #2d3b44;
+  --pcb: #17302a; --pcb-line: #4f8577;
+  --c5v: #ff6b6f; --c3v3: #ffa63d; --cgnd: #9aa6b0; --csda: #5aa2ff; --cscl: #45c983;
+  --csig: #b98cff; --cbat: #e0965a; --cadc: #3fc9d3; --cmot: #ff6fb0; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1519; --fg: #e3eaee; --muted: #93a3ad; --panel: #152027; --line: #2d3b44;
+  --pcb: #17302a; --pcb-line: #4f8577;
+  --c5v: #ff6b6f; --c3v3: #ffa63d; --cgnd: #9aa6b0; --csda: #5aa2ff; --cscl: #45c983;
+  --csig: #b98cff; --cbat: #e0965a; --cadc: #3fc9d3; --cmot: #ff6fb0; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1 { font-size: 1.7rem; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-size: 1.1rem; margin: 0 0 10px; }
+.lead { color: var(--muted); margin: 6px 0 0; max-width: 70ch; }
+.sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.sheet svg { display: block; width: 100%; min-width: 920px; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 22px; height: 4px; border-radius: 2px; display: inline-block; }
+
+/* schematic */
+.w { fill: none; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.w5v { stroke: var(--c5v); } .w3v3 { stroke: var(--c3v3); } .wgnd { stroke: var(--cgnd); }
+.wsda { stroke: var(--csda); } .wscl { stroke: var(--cscl); } .wsig { stroke: var(--csig); }
+.wbat { stroke: var(--cbat); } .wadc { stroke: var(--cadc); } .wmot { stroke: var(--cmot); }
+.box { fill: var(--panel); stroke: var(--fg); stroke-width: 1.5; }
+.board { fill: var(--pcb); stroke: var(--pcb-line); stroke-width: 2; }
+.lcd { fill: var(--panel); stroke: var(--pcb-line); stroke-width: 1.5; }
+.pin { fill: var(--panel); stroke: var(--fg); stroke-width: 1.6; }
+.t { font-family: var(--mono); font-size: 13px; fill: var(--fg); }
+.tm { font-family: var(--mono); font-size: 12px; fill: var(--muted); }
+.th { font-family: var(--sans); font-size: 15px; font-weight: 700; fill: var(--fg); }
+.part { fill: var(--panel); stroke: var(--fg); stroke-width: 1.6; }
+.solid { fill: var(--fg); }
+.flag rect { fill: var(--panel); stroke-width: 1.8; }
+.flag text { font-family: var(--mono); font-size: 12px; font-weight: 600; text-anchor: middle; }
+.fg3 rect { stroke: var(--c3v3); } .fg3 text { fill: var(--c3v3); }
+.fgg rect { stroke: var(--cgnd); } .fgg text { fill: var(--cgnd); }
+.fgs rect { stroke: var(--csig); } .fgs text { fill: var(--csig); }
+.d5v { fill: var(--c5v); } .dbat { fill: var(--cbat); } .dadc { fill: var(--cadc); }
+.dsda { fill: var(--csda); } .dscl { fill: var(--cscl); }
+
+/* checklist */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h3 { margin: 0 0 8px; font-size: 0.95rem; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
+tr:first-child td { border-top: 0; }
+td:first-child { font-family: var(--mono); font-size: 13px; white-space: nowrap; padding-right: 12px; }
+td .arrow { color: var(--muted); }
+.warn { border-left: 4px solid var(--c5v); }
+.warn ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+code { font-family: var(--mono); font-size: 0.9em; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Проводка кубика-таймера</h1>
+    <p class="lead">Waveshare ESP32-C6-LCD-1.3 + LIS3DH + DRV2605L + TP4056 із захистом + 18650. Однакові мітки (<code>3V3</code>, <code>GND</code>, <code>INT1</code>, <code>EN</code>) з'єднуються між собою. Усі <code>GND</code> — це одна спільна земля.</p>
+  </header>
+
+  <div class="sheet">
+    <svg viewBox="0 0 1200 760" role="img" aria-label="Принципова схема підключення модулів до плати ESP32-C6-LCD-1.3">
+      <!-- ===== ESP32 board ===== -->
+      <rect class="board" x="430" y="170" width="300" height="380" rx="14"/>
+      <rect class="board" x="550" y="150" width="60" height="26" rx="8"/>
+      <text class="tm" x="580" y="138" text-anchor="middle">USB-C · прошивка + зарядка</text>
+      <rect class="lcd" x="530" y="255" width="100" height="120" rx="4"/>
+      <text class="tm" x="580" y="312" text-anchor="middle">LCD</text>
+      <text class="tm" x="580" y="328" text-anchor="middle">240×240</text>
+      <text class="th" x="580" y="528" text-anchor="middle">ESP32-C6-LCD-1.3</text>
+      <text class="tm" x="444" y="200">P5</text>
+      <text class="tm" x="716" y="200" text-anchor="end">P6</text>
+      <!-- left header P5 -->
+      <text class="t" x="444" y="234">5V</text>
+      <text class="t" x="444" y="284">GND</text>
+      <text class="t" x="444" y="334">3V3</text>
+      <text class="t" x="444" y="384">1 · INT1</text>
+      <text class="t" x="444" y="434">2 · EN</text>
+      <text class="t" x="444" y="484">3 · ADC</text>
+      <!-- right header P6 -->
+      <text class="tm" x="716" y="234" text-anchor="end">12 · USB D−</text>
+      <text class="tm" x="716" y="284" text-anchor="end">13 · USB D+</text>
+      <text class="tm" x="716" y="334" text-anchor="end">16 · вільний</text>
+      <text class="tm" x="716" y="384" text-anchor="end">17 · вільний</text>
+      <text class="t" x="716" y="434" text-anchor="end">20 · SDA</text>
+      <text class="t" x="716" y="484" text-anchor="end">23 · SCL</text>
+
+      <!-- ===== TP4056 ===== -->
+      <text class="th" x="80" y="140">TP4056 + захист</text>
+      <rect class="box" x="80" y="150" width="180" height="180" rx="6"/>
+      <text class="t" x="92" y="204">B+</text>
+      <text class="t" x="92" y="254">B−</text>
+      <text class="t" x="248" y="184" text-anchor="end">IN+</text>
+      <text class="t" x="248" y="214" text-anchor="end">IN−</text>
+      <text class="t" x="248" y="259" text-anchor="end">OUT+</text>
+      <text class="t" x="248" y="304" text-anchor="end">OUT−</text>
+      <text class="tm" x="92" y="304">DW01+8205</text>
+      <text class="tm" x="80" y="352">R3: 1.2k → 2.4k (≈500 мА)</text>
+
+      <!-- ===== 18650 ===== -->
+      <rect class="part" x="90" y="410" width="150" height="40" rx="6"/>
+      <rect class="solid" x="240" y="422" width="8" height="16" rx="2"/>
+      <text class="t" x="165" y="435" text-anchor="middle">18650 · 29E</text>
+      <text class="t" x="100" y="404">−</text>
+      <text class="t" x="228" y="404">+</text>
+
+      <!-- battery wires -->
+      <path class="w wgnd" d="M80 250 H45 V430 H90"/>
+      <path class="w wbat" d="M80 200 H25 V480 H275 V430 H248"/>
+
+      <!-- 5V rail: board 5V -> TP4056 IN+ -->
+      <path class="w w5v" d="M430 230 H340 V180 H260"/>
+      <circle class="d5v" cx="370" cy="230" r="4.5"/>
+      <!-- OUT+ -> Schottky -> 5V -->
+      <path class="w wbat" d="M260 255 H370 V246"/>
+      <path class="w w5v" d="M370 236 V230"/>
+      <polygon class="solid" points="361,246 379,246 370,236"/>
+      <path class="w" style="stroke:var(--fg)" d="M360 236 H380"/>
+      <text class="tm" x="386" y="250">SS14</text>
+      <circle class="dbat" cx="345" cy="255" r="4.5"/>
+
+      <!-- TP4056 grounds -->
+      <path class="w wgnd" d="M260 210 H276"/>
+      <g class="flag fgg"><rect x="276" y="200" width="48" height="20" rx="10"/><text x="300" y="214">GND</text></g>
+      <path class="w wgnd" d="M260 300 H276"/>
+      <g class="flag fgg"><rect x="276" y="290" width="48" height="20" rx="10"/><text x="300" y="304">GND</text></g>
+
+      <!-- divider on OUT+ -->
+      <path class="w wbat" d="M345 255 V380"/>
+      <rect class="part" x="337" y="380" width="16" height="50" rx="2"/>
+      <text class="tm" x="330" y="410" text-anchor="end">100k</text>
+      <path class="w wadc" d="M345 430 V500"/>
+      <rect class="part" x="337" y="500" width="16" height="50" rx="2"/>
+      <text class="tm" x="330" y="530" text-anchor="end">100k</text>
+      <path class="w wgnd" d="M345 550 V575"/>
+      <g class="flag fgg"><rect x="321" y="575" width="48" height="20" rx="10"/><text x="345" y="589">GND</text></g>
+      <!-- ADC node -> GPIO3 -->
+      <path class="w wadc" d="M345 480 H430"/>
+      <circle class="dadc" cx="345" cy="480" r="4.5"/>
+      <circle class="dadc" cx="395" cy="480" r="4.5"/>
+      <!-- 100 nF -->
+      <path class="w wadc" d="M395 480 V505"/>
+      <path class="w" style="stroke:var(--fg)" d="M383 505 H407 M383 513 H407"/>
+      <path class="w wgnd" d="M395 513 V535"/>
+      <g class="flag fgg"><rect x="371" y="535" width="48" height="20" rx="10"/><text x="395" y="549">GND</text></g>
+      <text class="tm" x="395" y="572" text-anchor="middle">100 нФ</text>
+
+      <!-- board left flags -->
+      <path class="w wgnd" d="M430 280 H420"/>
+      <g class="flag fgg"><rect x="376" y="270" width="44" height="20" rx="10"/><text x="398" y="284">GND</text></g>
+      <path class="w w3v3" d="M430 330 H420"/>
+      <g class="flag fg3"><rect x="376" y="320" width="44" height="20" rx="10"/><text x="398" y="334">3V3</text></g>
+      <path class="w wsig" d="M430 380 H420"/>
+      <g class="flag fgs"><rect x="376" y="370" width="44" height="20" rx="10"/><text x="398" y="384">INT1</text></g>
+      <path class="w wsig" d="M430 430 H420"/>
+      <g class="flag fgs"><rect x="376" y="420" width="44" height="20" rx="10"/><text x="398" y="434">EN</text></g>
+
+      <!-- ===== I2C bus ===== -->
+      <path class="w wsda" d="M880 250 H800 V560 H880"/>
+      <path class="w wsda" d="M730 430 H800"/>
+      <circle class="dsda" cx="800" cy="430" r="4.5"/>
+      <path class="w wscl" d="M880 280 H830 V590 H880"/>
+      <path class="w wscl" d="M730 480 H830"/>
+      <circle class="dscl" cx="830" cy="480" r="4.5"/>
+      <text class="tm" x="796" y="244" text-anchor="end">SDA</text>
+      <text class="tm" x="842" y="304">SCL</text>
+
+      <!-- ===== LIS3DH ===== -->
+      <text class="th" x="880" y="150">LIS3DH · 0x18</text>
+      <rect class="box" x="880" y="160" width="180" height="230" rx="6"/>
+      <text class="t" x="892" y="254">SDA</text>
+      <text class="t" x="892" y="284">SCL</text>
+      <text class="t" x="1048" y="194" text-anchor="end">VCC</text>
+      <text class="t" x="1048" y="224" text-anchor="end">GND</text>
+      <text class="t" x="1048" y="264" text-anchor="end">CS</text>
+      <text class="t" x="1048" y="294" text-anchor="end">SDO</text>
+      <text class="t" x="1048" y="344" text-anchor="end">INT1</text>
+      <text class="tm" x="970" y="376" text-anchor="middle">INT2, A1–A3: вільні</text>
+      <path class="w w3v3" d="M1060 190 H1080"/>
+      <g class="flag fg3"><rect x="1080" y="180" width="54" height="20" rx="10"/><text x="1107" y="194">3V3</text></g>
+      <path class="w wgnd" d="M1060 220 H1080"/>
+      <g class="flag fgg"><rect x="1080" y="210" width="54" height="20" rx="10"/><text x="1107" y="224">GND</text></g>
+      <path class="w w3v3" d="M1060 260 H1080"/>
+      <g class="flag fg3"><rect x="1080" y="250" width="54" height="20" rx="10"/><text x="1107" y="264">3V3</text></g>
+      <path class="w wgnd" d="M1060 290 H1080"/>
+      <g class="flag fgg"><rect x="1080" y="280" width="54" height="20" rx="10"/><text x="1107" y="294">GND</text></g>
+      <path class="w wsig" d="M1060 340 H1080"/>
+      <g class="flag fgs"><rect x="1080" y="330" width="54" height="20" rx="10"/><text x="1107" y="344">INT1</text></g>
+
+      <!-- ===== DRV2605L ===== -->
+      <text class="th" x="880" y="450">DRV2605L · 0x5A</text>
+      <rect class="box" x="880" y="460" width="180" height="200" rx="6"/>
+      <text class="t" x="892" y="564">SDA</text>
+      <text class="t" x="892" y="594">SCL</text>
+      <text class="t" x="1048" y="494" text-anchor="end">VIN</text>
+      <text class="t" x="1048" y="524" text-anchor="end">GND</text>
+      <text class="t" x="1048" y="554" text-anchor="end">EN</text>
+      <text class="t" x="1048" y="594" text-anchor="end">OUT+</text>
+      <text class="t" x="1048" y="634" text-anchor="end">OUT−</text>
+      <path class="w w3v3" d="M1060 490 H1080"/>
+      <g class="flag fg3"><rect x="1080" y="480" width="54" height="20" rx="10"/><text x="1107" y="494">3V3</text></g>
+      <path class="w wgnd" d="M1060 520 H1080"/>
+      <g class="flag fgg"><rect x="1080" y="510" width="54" height="20" rx="10"/><text x="1107" y="524">GND</text></g>
+      <path class="w wsig" d="M1060 550 H1080"/>
+      <g class="flag fgs"><rect x="1080" y="540" width="54" height="20" rx="10"/><text x="1107" y="554">EN</text></g>
+      <text class="tm" x="1140" y="554">опц.</text>
+      <!-- motor -->
+      <path class="w wmot" d="M1060 590 H1100 V598 H1134"/>
+      <path class="w wgnd" d="M1060 630 H1115 V622 H1134"/>
+      <circle class="part" cx="1156" cy="610" r="24"/>
+      <text class="th" x="1156" y="615" text-anchor="middle">M</text>
+      <text class="tm" x="1156" y="652" text-anchor="middle">1027</text>
+    </svg>
+  </div>
+
+  <div class="legend" aria-label="Кольори проводів">
+    <span><i style="background:var(--c5v)"></i>5V (USB)</span>
+    <span><i style="background:var(--cbat)"></i>акумулятор після захисту</span>
+    <span><i style="background:var(--c3v3)"></i>3V3</span>
+    <span><i style="background:var(--cgnd)"></i>GND</span>
+    <span><i style="background:var(--csda)"></i>SDA</span>
+    <span><i style="background:var(--cscl)"></i>SCL</span>
+    <span><i style="background:var(--csig)"></i>сигнали INT1 / EN</span>
+    <span><i style="background:var(--cadc)"></i>вимір напруги</span>
+    <span><i style="background:var(--cmot)"></i>мотор</span>
+  </div>
+
+  <section>
+    <h2>Що з чим паяти</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Живлення</h3>
+        <table>
+          <tr><td>18650 +</td><td><span class="arrow">→</span> TP4056 B+</td></tr>
+          <tr><td>18650 −</td><td><span class="arrow">→</span> TP4056 B−</td></tr>
+          <tr><td>TP4056 OUT+</td><td><span class="arrow">→</span> анод SS14; катод (смужка) → 5V плати</td></tr>
+          <tr><td>5V плати</td><td><span class="arrow">→</span> TP4056 IN+ (контакт «+» біля Type-C)</td></tr>
+          <tr><td>GND плати</td><td><span class="arrow">→</span> TP4056 IN− і OUT−</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Вимір напруги акумулятора</h3>
+        <table>
+          <tr><td>TP4056 OUT+</td><td><span class="arrow">→</span> 100 кΩ → вузол</td></tr>
+          <tr><td>вузол</td><td><span class="arrow">→</span> 100 кΩ → GND</td></tr>
+          <tr><td>вузол</td><td><span class="arrow">→</span> GPIO3</td></tr>
+          <tr><td>100 нФ</td><td><span class="arrow">→</span> між вузлом і GND</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3>LIS3DH</h3>
+        <table>
+          <tr><td>VCC</td><td><span class="arrow">→</span> 3V3 (тільки 3V3)</td></tr>
+          <tr><td>GND</td><td><span class="arrow">→</span> GND</td></tr>
+          <tr><td>SDA / SCL</td><td><span class="arrow">→</span> GPIO20 / GPIO23</td></tr>
+          <tr><td>CS</td><td><span class="arrow">→</span> 3V3 (режим I2C)</td></tr>
+          <tr><td>SDO</td><td><span class="arrow">→</span> GND (адреса 0x18)</td></tr>
+          <tr><td>INT1</td><td><span class="arrow">→</span> GPIO1</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3>DRV2605L і мотор</h3>
+        <table>
+          <tr><td>VIN</td><td><span class="arrow">→</span> 3V3</td></tr>
+          <tr><td>GND</td><td><span class="arrow">→</span> GND</td></tr>
+          <tr><td>SDA / SCL</td><td><span class="arrow">→</span> GPIO20 / GPIO23</td></tr>
+          <tr><td>EN</td><td><span class="arrow">→</span> GPIO2 (якщо є на модулі)</td></tr>
+          <tr><td>OUT+ / OUT−</td><td><span class="arrow">→</span> мотор: червоний / синій або чорний</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card warn">
+    <h2>Перед першим ввімкненням</h2>
+    <ul>
+      <li>На гребінці P5 контакти <b>5V</b> і <b>3V3</b> стоять поруч. LIS3DH без стабілізатора: від 5 В він згорить.</li>
+      <li>Діод SS14 смужкою (катодом) до 5V плати. Якщо переплутати, плата не живитиметься від акумулятора.</li>
+      <li>Полярність 18650 перевір мультиметром до того, як паяти до B+/B−.</li>
+      <li>На TP4056 заміни R3 на 2.4 кΩ, щоб зарядка не перевантажувала USB-порт комп'ютера.</li>
+      <li>GPIO12/13 (USB) і GPIO16/17 не чіпати, вони не використовуються.</li>
+    </ul>
+  </section>
+</div>
