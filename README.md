@@ -92,6 +92,7 @@ The settings page is in Ukrainian.
 ## Power
 
 - Standby is deep sleep. The LIS3DH stays in low-power mode with a motion interrupt on INT1 → GPIO1. A wake-up while the display still faces down goes straight back to sleep without starting the display or Wi-Fi.
+- After 10 minutes lying still on one face (*Sleep without movement*, 0 = never), the cube also goes to deep sleep. It wakes up only when it is put on a different face; a bump that leaves it on the same face sends it straight back to sleep. A running stopwatch never falls asleep.
 - Below the cutoff voltage (3.35 V by default) the cube shows *LOW BATTERY* and sleeps. The DW01 on the charger board (~2.4 V) is only the emergency limit.
 - Wi-Fi can be switched off after N minutes without web requests (*Power* section). It comes back on the next wake-up.
 

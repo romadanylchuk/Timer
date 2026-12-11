@@ -61,6 +61,7 @@ struct Config {
   float lowBattV = 3.50f;        // battery icon turns red
   float cutoffV = 3.35f;         // below this the cube goes to sleep
   uint16_t wakeThresholdMg = 160;// motion needed to wake from standby
+  uint16_t idleSleepMin = 10;    // lying still on one face this long -> sleep until moved to another face (0 = never)
   uint16_t wifiIdleOffMin = 0;   // switch Wi-Fi off after N minutes without web requests (0 = never)
 };
 

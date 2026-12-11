@@ -47,6 +47,29 @@ float readBatteryVolts() {
   return mv / 8.0f * 2.0f / 1000.0f * cfg.battCalibration;  // 100k/100k divider
 }
 
+// Frees a slave that holds SDA low after an interrupted transfer: clock SCL until SDA
+// is released, then send a STOP condition.
+void recoverI2cBus() {
+  pinMode(pins::I2C_SDA, INPUT_PULLUP);
+  pinMode(pins::I2C_SCL, OUTPUT_OPEN_DRAIN);
+  digitalWrite(pins::I2C_SCL, HIGH);
+  delayMicroseconds(10);
+  for (int i = 0; i < 9 && digitalRead(pins::I2C_SDA) == LOW; ++i) {
+    digitalWrite(pins::I2C_SCL, LOW);
+    delayMicroseconds(10);
+    digitalWrite(pins::I2C_SCL, HIGH);
+    delayMicroseconds(10);
+  }
+  pinMode(pins::I2C_SDA, OUTPUT_OPEN_DRAIN);
+  digitalWrite(pins::I2C_SDA, LOW);
+  delayMicroseconds(10);
+  digitalWrite(pins::I2C_SDA, HIGH);  // STOP: SDA rises while SCL is high
+  delayMicroseconds(10);
+  pinMode(pins::I2C_SDA, INPUT);
+  pinMode(pins::I2C_SCL, INPUT);
+  Serial.println("[i2c] bus recovery");
+}
+
 // Boot diagnostics: idle line levels (must be HIGH thanks to pull-ups) and an address scan.
 void i2cDiagnostics() {
   pinMode(pins::I2C_SDA, INPUT);
@@ -71,8 +94,13 @@ void i2cDiagnostics() {
   }
 }
 
-[[noreturn]] void deepSleep() {
-  Serial.println("[power] deep sleep");
+// Survives deep sleep: the axis the cube was lying on when it fell asleep from idleness.
+// A wake-up on that same axis is just a bump and goes back to sleep. -1 = any face but standby wakes.
+RTC_DATA_ATTR int8_t sleptOnAxis = -1;
+
+[[noreturn]] void deepSleep(int8_t keepAxis = -1) {
+  sleptOnAxis = keepAxis;
+  Serial.printf("[power] deep sleep (keep axis %d)\n", keepAxis);
   Serial.flush();
   display.sleep();
   haptics.standby();
@@ -93,8 +121,9 @@ void onOtaProgress(int pct) {
   else display.message("OTA", "updating...", 0x40C4FF, pct);
 }
 
-// After a motion wake-up: if the display is still facing down it was just a bump,
-// go straight back to sleep without starting the display and Wi-Fi.
+// After a motion wake-up: if the display is still facing down, or the cube still lies on
+// the face it fell asleep on from idleness, it was just a bump. Go straight back to sleep
+// without starting the display and Wi-Fi.
 void quickStandbyCheck() {
   const uint32_t until = millis() + cfg.faceStableMs + 300;
   while (millis() < until) {
@@ -103,6 +132,8 @@ void quickStandbyCheck() {
     delay(kSampleMs);
   }
   if (app.role() == Role::Standby) deepSleep();
+  if (sleptOnAxis >= 0 && app.stableAxis() == sleptOnAxis) deepSleep(sleptOnAxis);
+  sleptOnAxis = -1;
 }
 
 }  // namespace
@@ -121,6 +152,9 @@ void applyConfig(const Config& c) {
 float batteryVolts() { return battery.value(); }
 int batteryPercent() { return cube::batteryPercent(battery.value()); }
 Vec3 lastAccel() { return accel; }
+bool imuOk() { return imu.present(); }
+bool hapticsOk() { return haptics.present(); }
+const char* wakeReason() { return wokeFromSleep ? "motion" : "power-on/reset"; }
 void playPattern(const HapticPattern& p) { haptics.play(p); }
 void requestReboot(uint32_t delayMs) { rebootAtMs = millis() + delayMs; }
 }  // namespace device
@@ -134,12 +168,18 @@ void setup() {
     delay(1500);  // give the USB serial monitor time to attach
     i2cDiagnostics();
   }
-  Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);
-
   store::load(cfg, netCfg);
   app.setConfig(cfg);
 
-  const bool imuOk = imu.begin(Wire);
+  bool imuOk = false;
+  for (int round = 0; round < 3 && !imuOk; ++round) {
+    if (round > 0) {
+      Wire.end();
+      recoverI2cBus();
+    }
+    Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);
+    imuOk = imu.begin(Wire);
+  }
   if (imuOk) imu.configureActive();
   if (imuOk && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1) quickStandbyCheck();
 
@@ -199,6 +239,7 @@ void loop() {
 
   const bool webOpen = net::pagePolledWithin(5000);
   if (app.standbyDue(now) && !webOpen && !net::busy()) deepSleep();
+  if (app.idleSleepDue(now) && !webOpen && !net::busy()) deepSleep(static_cast<int8_t>(app.stableAxis()));
 
   if (rebootAtMs && static_cast<int32_t>(now - rebootAtMs) >= 0) ESP.restart();
 

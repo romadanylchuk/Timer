@@ -84,6 +84,7 @@ void toJson(const Config& c, JsonObject out) {
   p["lowV"] = c.lowBattV;
   p["cutoffV"] = c.cutoffV;
   p["wakeMg"] = c.wakeThresholdMg;
+  p["idleSleepMin"] = c.idleSleepMin;
   p["wifiIdleOffMin"] = c.wifiIdleOffMin;
 }
 
@@ -153,6 +154,7 @@ void fromJson(JsonObjectConst in, Config& c) {
     num<float>(p, "lowV", c.lowBattV, 3.0f, 4.0f);
     num<float>(p, "cutoffV", c.cutoffV, 3.0f, 3.8f);
     num<uint16_t>(p, "wakeMg", c.wakeThresholdMg, 16, 2000);
+    num<uint16_t>(p, "idleSleepMin", c.idleSleepMin, 0, 1440);
     num<uint16_t>(p, "wifiIdleOffMin", c.wifiIdleOffMin, 0, 1440);
   }
 }

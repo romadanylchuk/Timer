@@ -76,6 +76,9 @@ void handleState() {
   JsonDocument doc;
   doc["fw"] = FW_VERSION;
   doc["uptime"] = now / 1000;
+  doc["boot"] = device::wakeReason();
+  doc["imu"] = device::imuOk();
+  doc["haptics"] = device::hapticsOk();
   doc["role"] = roleKey(v.role);
   doc["liveAxis"] = app.liveAxis();
   doc["liveAxisName"] = axisName(app.liveAxis());

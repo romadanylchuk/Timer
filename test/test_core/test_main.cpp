@@ -180,6 +180,40 @@ void test_app_standby_after_delay() {
   TEST_ASSERT_TRUE(h.app.standbyDue(h.now));
 }
 
+void test_app_idle_sleep_after_10_min_on_timer_face() {
+  AppHarness h;
+  h.hold(v(1, 0, 0), 9 * 60000);
+  TEST_ASSERT_FALSE(h.app.idleSleepDue(h.now));
+  h.hold(v(1, 0, 0), 60000 + 500);
+  TEST_ASSERT_TRUE(h.app.idleSleepDue(h.now));
+}
+
+void test_app_idle_timer_restarts_after_lift() {
+  AppHarness h;
+  h.hold(v(1, 0, 0), 9 * 60000);
+  h.hold(v(0, 0, 1.8f), 200);  // picked up
+  h.hold(v(1, 0, 0), 2 * 60000);
+  TEST_ASSERT_FALSE(h.app.idleSleepDue(h.now));
+}
+
+void test_app_running_stopwatch_never_idles() {
+  AppHarness h;
+  h.hold(v(0, 0, 1), 600);
+  h.hold(v(0.5f, 0, 0.866f), 200);  // tilt -> start
+  h.hold(v(0, 0, 1), 11 * 60000);
+  TEST_ASSERT_TRUE(h.app.view(h.now).running);
+  TEST_ASSERT_FALSE(h.app.idleSleepDue(h.now));
+}
+
+void test_app_idle_sleep_disabled_with_zero() {
+  AppHarness h;
+  Config c;
+  c.idleSleepMin = 0;
+  h.app.setConfig(c);
+  h.hold(v(1, 0, 0), 20 * 60000);
+  TEST_ASSERT_FALSE(h.app.idleSleepDue(h.now));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_face_needs_stable_time);
@@ -194,5 +228,9 @@ int main(int, char**) {
   RUN_TEST(test_app_face_change_restarts_timer);
   RUN_TEST(test_app_stopwatch_minute_and_toggle);
   RUN_TEST(test_app_standby_after_delay);
+  RUN_TEST(test_app_idle_sleep_after_10_min_on_timer_face);
+  RUN_TEST(test_app_idle_timer_restarts_after_lift);
+  RUN_TEST(test_app_running_stopwatch_never_idles);
+  RUN_TEST(test_app_idle_sleep_disabled_with_zero);
   return UNITY_END();
 }

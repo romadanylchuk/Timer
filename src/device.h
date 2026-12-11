@@ -13,6 +13,9 @@ void applyConfig(const cube::Config& cfg);  // validate, save to NVS, use immedi
 float batteryVolts();
 int batteryPercent();
 cube::Vec3 lastAccel();
+bool imuOk();
+bool hapticsOk();
+const char* wakeReason();
 void playPattern(const cube::HapticPattern& p);
 void requestReboot(uint32_t delayMs);
 

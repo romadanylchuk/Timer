@@ -57,7 +57,8 @@ Commands. `pio` is not on PATH; it lives at `%USERPROFILE%\.platformio\penv\Scri
   - `net`: Wi-Fi STA with AP fallback, `WebServer` JSON API + page in `web_page.h`, ArduinoOTA, `/update`;
   - `config_store`: Config ↔ JSON, persisted in NVS.
 - `main.cpp` owns the state that `device.h` exposes to the web server.
-- Standby means deep sleep. LIS3DH motion (INT1 → GPIO1, ext1) wakes the chip, and a wake with the display still face down goes straight back to sleep. While the web page is polling, standby is held off so the standby face can be calibrated.
+- Standby means deep sleep. LIS3DH motion (INT1 → GPIO1, ext1) wakes the chip, and a wake with the display still face down goes straight back to sleep.
+- Idle sleep: after `Config::idleSleepMin` (default 10) minutes lying still on one face, the cube deep-sleeps. A running stopwatch is exempt. The face's axis is kept in `RTC_DATA_ATTR sleptOnAxis`, and a wake on that same axis goes back to sleep, so only moving the cube to another face wakes it. While the web page is polling, standby is held off so the standby face can be calibrated.
 
 ## Hardware constraints to respect
 

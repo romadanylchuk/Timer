@@ -35,6 +35,10 @@ class App {
   // True once the display has been facing down for standbyDelayMs.
   bool standbyDue(uint32_t nowMs) const;
 
+  // True once the cube has lain still on one face for idleSleepMin minutes.
+  // A running stopwatch never counts as idle (sleeping would lose the time).
+  bool idleSleepDue(uint32_t nowMs) const;
+
   View view(uint32_t nowMs) const;
 
   // Vibration queue (small ring buffer).
@@ -51,6 +55,7 @@ class App {
   LoopCountdown countdown_;
   Role role_ = Role::None;
   uint32_t roleSince_ = 0;
+  uint32_t stillSince_ = 0;  // last time the cube was lifted, tilted or moved to another face
   uint32_t lastMinute_ = 0;
   uint32_t lastWraps_ = 0;
 

@@ -31,6 +31,8 @@ void App::update(const Vec3& a, uint32_t nowMs) {
     const Role r = roleForAxis(faces_.stableAxis());
     if (r != role_) enterRole(r, nowMs);
   }
+  // Any moment the cube is not lying cleanly on its face counts as movement.
+  if (faces_.candidateAxis() != faces_.stableAxis()) stillSince_ = nowMs;
 
   if (role_ == Role::Stopwatch) {
     switch (gestures_.update(a, nowMs)) {
@@ -91,6 +93,12 @@ void App::enterRole(Role r, uint32_t nowMs) {
 
 bool App::standbyDue(uint32_t nowMs) const {
   return role_ == Role::Standby && static_cast<uint32_t>(nowMs - roleSince_) >= cfg_.standbyDelayMs;
+}
+
+bool App::idleSleepDue(uint32_t nowMs) const {
+  if (cfg_.idleSleepMin == 0 || faces_.stableAxis() < 0) return false;
+  if (role_ == Role::Stopwatch && stopwatch_.running()) return false;
+  return static_cast<uint32_t>(nowMs - stillSince_) >= cfg_.idleSleepMin * 60000u;
 }
 
 View App::view(uint32_t nowMs) const {

@@ -75,6 +75,7 @@ th{color:var(--mut);font-weight:500;border-top:0}
 <label>Мало заряду, В<input id="p_lowV" type="number" step="0.01"></label>
 <label>Вимкнення, В<input id="p_cutoffV" type="number" step="0.01"></label>
 <label>Поріг пробудження, mg<input id="p_wakeMg" type="number" step="16"></label>
+<label>Заснути без руху, хв (0 — ніколи)<input id="p_idleSleepMin" type="number" min="0"></label>
 <label>Вимкнути Wi-Fi без запитів, хв (0 — ніколи)<input id="p_wifiIdleOffMin" type="number"></label>
 </div><p class="hint">Корекція: зміряй мультиметром напругу акумулятора і підбери множник, щоб «Батарея» показувала те саме.</p></section>
 
