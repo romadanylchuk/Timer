@@ -101,3 +101,14 @@ void Lis3dh::armWakeInterrupt(uint16_t thresholdMg) {
 void Lis3dh::clearInterrupt() {
   if (ok_) rd(INT1_SRC);
 }
+
+bool Lis3dh::healthy() {
+  if (!ok_) return false;
+  return rd(CTRL_REG1) == 0x57 && rd(CTRL_REG4) == 0x98;
+}
+
+void Lis3dh::rebootMemory() {
+  if (!ok_) return;
+  wr(CTRL_REG5, 0x80);
+  delay(10);
+}

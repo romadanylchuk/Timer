@@ -16,6 +16,7 @@ cube::Vec3 lastAccel();
 bool imuOk();
 bool hapticsOk();
 const char* wakeReason();
+uint16_t imuRecoveryCount();
 void playPattern(const cube::HapticPattern& p);
 void requestReboot(uint32_t delayMs);
 

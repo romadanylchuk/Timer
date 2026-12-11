@@ -13,6 +13,10 @@ class Lis3dh {
   bool read(cube::Vec3& out);                  // acceleration in g
   void armWakeInterrupt(uint16_t thresholdMg); // 10 Hz low power, INT1 goes HIGH on motion (latched)
   void clearInterrupt();
+  // Active-mode registers still hold what configureActive() wrote. After a brown-out the
+  // chip comes back in power-down mode with zeroed outputs while still answering on I2C.
+  bool healthy();
+  void rebootMemory();  // CTRL_REG5 BOOT: reload the chip's trimming from its internal memory
 
  private:
   void wr(uint8_t reg, uint8_t val);

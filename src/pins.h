@@ -19,4 +19,4 @@ constexpr int DRV_EN = 2;     // DRV2605L EN (optional on the module)
 constexpr int BATT_ADC = 3;   // 100k/100k divider from TP4056 OUT+
 }  // namespace pins
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.1.1"

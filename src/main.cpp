@@ -40,6 +40,9 @@ bool wokeFromSleep = false;  // the IP is shown only after power-on / reset, not
 constexpr uint32_t kSampleMs = 10;   // 100 Hz
 constexpr uint32_t kRenderMs = 50;   // 20 fps
 constexpr uint32_t kBattMs = 1000;
+constexpr uint32_t kImuCheckMs = 3000;
+uint32_t lastImuCheckMs = 0;
+uint16_t badSamples = 0;
 
 float readBatteryVolts() {
   uint32_t mv = 0;
@@ -68,6 +71,25 @@ void recoverI2cBus() {
   pinMode(pins::I2C_SDA, INPUT);
   pinMode(pins::I2C_SCL, INPUT);
   Serial.println("[i2c] bus recovery");
+}
+
+// Brings the accelerometer back after a brown-out or a stuck bus, without a reboot.
+uint16_t imuRecoveries = 0;
+bool recoverImu(const char* why) {
+  ++imuRecoveries;
+  Serial.printf("[lis3dh] recovery #%u: %s\n", imuRecoveries, why);
+  if (imu.present()) {
+    imu.rebootMemory();
+    imu.configureActive();
+    if (imu.healthy()) return true;
+  }
+  Wire.end();
+  recoverI2cBus();
+  Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);
+  if (!imu.begin(Wire)) return false;
+  imu.rebootMemory();
+  imu.configureActive();
+  return imu.healthy();
 }
 
 // Boot diagnostics: idle line levels (must be HIGH thanks to pull-ups) and an address scan.
@@ -155,6 +177,7 @@ Vec3 lastAccel() { return accel; }
 bool imuOk() { return imu.present(); }
 bool hapticsOk() { return haptics.present(); }
 const char* wakeReason() { return wokeFromSleep ? "motion" : "power-on/reset"; }
+uint16_t imuRecoveryCount() { return imuRecoveries; }
 void playPattern(const HapticPattern& p) { haptics.play(p); }
 void requestReboot(uint32_t delayMs) { rebootAtMs = millis() + delayMs; }
 }  // namespace device
@@ -201,10 +224,20 @@ void loop() {
   if (now - lastSampleMs >= kSampleMs) {
     lastSampleMs = now;
     Vec3 a;
-    if (imu.read(a)) {
+    const bool ok = imu.read(a);
+    if (ok) {
       accel = a;
       app.update(a, now);
     }
+    // Gravity never reads ~0 g for half a second: the chip lost its configuration or the bus.
+    badSamples = (!ok || a.norm() < 0.2f) ? badSamples + 1 : 0;
+  }
+
+  if (badSamples > 50 || now - lastImuCheckMs >= kImuCheckMs) {
+    lastImuCheckMs = now;
+    if (badSamples > 50) recoverImu(imu.present() ? "no data" : "not found");
+    else if (!imu.healthy()) recoverImu("registers lost");
+    badSamples = 0;
   }
 
   HapticEvent ev;

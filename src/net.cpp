@@ -79,6 +79,7 @@ void handleState() {
   doc["boot"] = device::wakeReason();
   doc["imu"] = device::imuOk();
   doc["haptics"] = device::hapticsOk();
+  doc["imuRecoveries"] = device::imuRecoveryCount();
   doc["role"] = roleKey(v.role);
   doc["liveAxis"] = app.liveAxis();
   doc["liveAxisName"] = axisName(app.liveAxis());
